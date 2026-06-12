@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON2CSV</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0f172a;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc;
+      padding: 2rem 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    header { text-align: center; }
+    header h1 { font-size: 1.75rem; font-weight: 700; }
+    header p  { font-size: 0.875rem; color: #94a3b8; margin-top: 0.25rem; }
+
+    .alert {
+      display: none;
+      width: 100%;
+      max-width: 860px;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .alert.error   { display: block; background: #450a0a; border: 1px solid #ef4444; color: #fca5a5; }
+    .alert.success { display: block; background: #052e16; border: 1px solid #22c55e; color: #86efac; }
+
+    /* Editors */
+    .editors {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    @media (max-width: 600px) { .editors { grid-template-columns: 1fr; } }
+
+    .editor-box { display: flex; flex-direction: column; gap: 0.5rem; }
+
+    .editor-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    .file-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .file-input {
+      flex: 1;
+      background: #0f172a;
+      border: 1.5px solid #334155;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      padding: 0.4rem 0.75rem;
+      outline: none;
+      font-family: inherit;
+    }
+    .file-input:focus { border-color: #6366f1; }
+
+    textarea {
+      width: 100%;
+      height: 280px;
+      background: #1e293b;
+      border: 1.5px solid #334155;
+      border-radius: 10px;
+      color: #f8fafc;
+      font-family: 'Courier New', monospace;
+      font-size: 0.8rem;
+      padding: 0.75rem 1rem;
+      resize: vertical;
+      outline: none;
+      line-height: 1.6;
+      transition: border-color 0.2s;
+    }
+    textarea:focus  { border-color: #6366f1; }
+    textarea.invalid { border-color: #ef4444; }
+
+    /* Buttons */
+    button {
+      padding: 0.45rem 0.9rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity 0.15s, transform 0.08s;
+      white-space: nowrap;
+    }
+    button:active { transform: scale(0.96); }
+
+    .btn-primary { background: #6366f1; color: #fff; }
+    .btn-primary:hover { opacity: 0.88; }
+    .btn-ghost {
+      background: transparent;
+      color: #94a3b8;
+      border: 1px solid #334155;
+    }
+    .btn-ghost:hover { background: #1e293b; color: #f8fafc; }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      width: 100%;
+      max-width: 860px;
+      flex-wrap: wrap;
+    }
+
+    .btn-convert { background: #6366f1; color: #fff; padding: 0.65rem 2rem; font-size: 0.9rem; border-radius: 10px; }
+    .btn-convert:hover { opacity: 0.88; }
+    .btn-clear   { background: #334155; color: #f8fafc; padding: 0.65rem 1.5rem; font-size: 0.9rem; border-radius: 10px; }
+    .btn-clear:hover { background: #475569; }
+
+    /* hidden file inputs */
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>JSON2CSV</h1>
+    <p>Convert JSON to CSV format instantly</p>
+  </header>
+
+  <div id="alert" class="alert"></div>
+
+  <div class="editors">
+
+    <!-- JSON side -->
+    <div class="editor-box">
+      <span class="editor-label">JSON</span>
+      <div class="file-row">
+        <input class="file-input" type="text" id="json-path" placeholder="path/to/file.json" />
+        <button class="btn-ghost" onclick="openJSON()">Open</button>
+      </div>
+      <textarea id="json-box" placeholder='Paste JSON here...&#10;&#10;[&#10;  { "name": "Alice", "age": 30, "city": "Jakarta" },&#10;  { "name": "Bob",   "age": 25, "city": "Bandung" }&#10;]'></textarea>
+    </div>
+
+    <!-- CSV side -->
+    <div class="editor-box">
+      <span class="editor-label">CSV</span>
+      <div class="file-row">
+        <input class="file-input" type="text" id="csv-path" placeholder="path/to/file.csv" />
+        <button class="btn-ghost" onclick="saveCSV()">Save</button>
+      </div>
+      <textarea id="csv-box" placeholder="CSV output will appear here..." readonly></textarea>
+    </div>
+
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-convert" onclick="convertJSON()">⇄ Convert to CSV</button>
+    <button class="btn-clear"   onclick="clearAll()">✕ Clear</button>
+  </div>
+
+  <!-- Hidden file input for JSON open -->
+  <input type="file" id="json-file-input" accept=".json" onchange="loadJSONFile(event)" />
+
+  <script>
+    const jsonBox = document.getElementById('json-box');
+    const csvBox  = document.getElementById('csv-box');
+    const alertEl = document.getElementById('alert');
+
+    function showAlert(msg, type = 'error') {
+      alertEl.textContent = msg;
+      alertEl.className = 'alert ' + type;
+      setTimeout(() => { alertEl.className = 'alert'; }, 3500);
+    }
+
+    /* ── Convert ── */
+    function convertJSON() {
+      const raw = jsonBox.value.trim();
+
+      if (!raw) {
+        jsonBox.classList.add('invalid');
+        showAlert('JSON box is empty. Please paste some JSON first.');
+        return;
+      }
+
+      jsonBox.classList.remove('invalid');
+
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        jsonBox.classList.add('invalid');
+        showAlert('Invalid JSON: ' + e.message);
+        return;
+      }
+
+      if (!Array.isArray(data) || data.length === 0) {
+        showAlert('JSON must be a non-empty array of objects.');
+        return;
+      }
+
+      // Use Object.keys() for headers, Object.values() for rows
+      const headers = Object.keys(data[0]);
+      const headerRow = headers.join(',');
+
+      const dataRows = data.map(obj => {
+        return Object.values(obj).map(val => {
+          const str = String(val ?? '');
+          // wrap in quotes if contains comma, quote, or newline
+          return str.includes(',') || str.includes('"') || str.includes('\n')
+            ? `"${str.replace(/"/g, '""')}"`
+            : str;
+        }).join(',');
+      });
+
+      csvBox.value = [headerRow, ...dataRows].join('\n');
+      showAlert('Converted successfully!', 'success');
+    }
+
+    /* ── Clear ── */
+    function clearAll() {
+      jsonBox.value = '';
+      csvBox.value  = '';
+      jsonBox.classList.remove('invalid');
+      alertEl.className = 'alert';
+    }
+
+    /* ── Open JSON file ── */
+    function openJSON() {
+      document.getElementById('json-file-input').click();
+    }
+
+    function loadJSONFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.name.endsWith('.json')) {
+        showAlert('File not found or not a valid JSON file.');
+        return;
+      }
+      document.getElementById('json-path').value = file.name;
+      const reader = new FileReader();
+      reader.onload = ev => { jsonBox.value = ev.target.result; };
+      reader.readAsText(file);
+    }
+
+    /* ── Save CSV ── */
+    function saveCSV() {
+      if (!csvBox.value.trim()) {
+        showAlert('CSV box is empty. Convert JSON first before saving.');
+        return;
+      }
+      const filename = document.getElementById('csv-path').value.trim() || 'output.csv';
+      const blob = new Blob([csvBox.value], { type: 'text/csv' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
